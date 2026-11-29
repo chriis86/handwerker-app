@@ -1,0 +1,6 @@
+{
+  "appId": "de.handwerker.planer",
+  "appName": "Handwerker Planer",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
