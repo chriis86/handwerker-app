@@ -1,0 +1,54 @@
+# Handwerker-App: WireGuard (wg-easy) + App-Server auf Unraid
+#
+# Der App-Server läuft im selben Netzwerk wie WireGuard. Handys im VPN
+# erreichen deshalb NUR den App-Server unter http://10.8.0.1:8080.
+# Weiterleitung ins Heimnetz ist abgeschaltet (ip_forward=0),
+# Vaultwarden, Immich, Unraid usw. sind über das VPN NICHT erreichbar.
+#
+# VOR DEM START ANPASSEN:
+#   INIT_HOST      -> deine MyFRITZ-Adresse (FritzBox: Internet > MyFRITZ!-Konto)
+#   INIT_PASSWORD  -> Passwort für die WireGuard-Weboberfläche
+#   ADMIN_PASSWORD -> Passwort für den ersten App-Benutzer "chef"
+
+services:
+  wg-easy:
+    image: ghcr.io/wg-easy/wg-easy:15
+    container_name: handwerker-vpn
+    restart: unless-stopped
+    environment:
+      - INSECURE=true
+      - DISABLE_IPV6=true
+      - INIT_ENABLED=true
+      - INIT_USERNAME=admin
+      - INIT_PASSWORD=HIER_WIREGUARD_PASSWORT
+      - INIT_HOST=HIER_DEINE_ADRESSE.myfritz.net
+      - INIT_PORT=51820
+      - INIT_DNS=1.1.1.1
+      - INIT_ALLOWED_IPS=10.8.0.1/32
+    volumes:
+      - /mnt/user/appdata/handwerker/wireguard:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "51820:51820/udp"   # WireGuard (in der FritzBox freigeben)
+      - "51821:51821/tcp"   # WireGuard-Weboberfläche (nur im Heimnetz)
+      - "8088:8080/tcp"     # App-Server im Heimnetz zum Testen im Browser
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    sysctls:
+      - net.ipv4.ip_forward=0          # keine Weiterleitung ins Heimnetz
+      - net.ipv4.conf.all.src_valid_mark=1
+
+  server:
+    image: ghcr.io/chriis86/handwerker-server:latest
+    container_name: handwerker-server
+    restart: unless-stopped
+    network_mode: "service:wg-easy"
+    depends_on:
+      - wg-easy
+    environment:
+      - ADMIN_USER=chef
+      - ADMIN_PASSWORD=HIER_APP_PASSWORT
+      - TZ=Europe/Berlin
+    volumes:
+      - /mnt/user/appdata/handwerker/daten:/data
