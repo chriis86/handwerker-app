@@ -12,6 +12,7 @@ object T {
     const val PHOTO = "photo"
     const val MEASURE = "measure"
     const val APPOINTMENT = "appointment"
+    const val MESSAGE = "message"
 }
 
 @Serializable
@@ -147,4 +148,13 @@ data class UserInfo(
     val username: String,
     val displayName: String,
     val active: Boolean = true,
+)
+
+@Serializable
+data class Message(
+    val id: String,
+    val text: String = "",
+    val userId: String = "",
+    val userName: String = "",
+    val createdAt: Long = 0,
 )

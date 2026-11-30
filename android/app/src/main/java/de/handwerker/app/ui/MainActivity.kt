@@ -66,6 +66,7 @@ sealed interface Screen {
     data object Times : Screen
     data object Users : Screen
     data object Settings : Screen
+    data object Chat : Screen
 }
 
 class Nav {
@@ -139,6 +140,7 @@ private fun MainContent(nav: Nav) {
         Screen.Times -> TimesScreen()
         Screen.Users -> UsersScreen()
         Screen.Settings -> SettingsScreen()
+        Screen.Chat -> ChatScreen()
     }
 }
 
@@ -162,7 +164,7 @@ fun TabScaffold(
     val nav = LocalNav.current
     val sync by app.sync.state.collectAsState()
     Scaffold(
-        topBar = { Bar(title, actions = { SyncButton() }) },
+        topBar = { Bar(title, actions = { ChatButton(); SyncButton() }) },
         floatingActionButton = fab,
         bottomBar = {
             NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant) {

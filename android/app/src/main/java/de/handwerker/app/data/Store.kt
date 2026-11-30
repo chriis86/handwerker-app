@@ -204,6 +204,7 @@ class Store(private val context: Context) {
     fun photos() = list(T.PHOTO, Photo.serializer())
     fun measures() = list(T.MEASURE, Measure.serializer())
     fun appointments() = list(T.APPOINTMENT, Appointment.serializer())
+    fun messages() = list(T.MESSAGE, Message.serializer()).sortedBy { it.createdAt }
 
     fun customer(id: String?) = get(T.CUSTOMER, id, Customer.serializer())
     fun job(id: String?) = get(T.JOB, id, Job.serializer())
@@ -217,6 +218,7 @@ class Store(private val context: Context) {
     fun save(v: Photo) = put(T.PHOTO, v.id, v, Photo.serializer())
     fun save(v: Measure) = put(T.MEASURE, v.id, v, Measure.serializer())
     fun save(v: Appointment) = put(T.APPOINTMENT, v.id, v, Appointment.serializer())
+    fun save(v: Message) = put(T.MESSAGE, v.id, v, Message.serializer())
 
     fun stockOf(itemId: String): Double = stock().filter { it.itemId == itemId }.sumOf { it.qty }
 }

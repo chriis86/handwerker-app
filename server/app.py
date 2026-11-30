@@ -28,7 +28,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 FILES_DIR = DATA_DIR / "files"
 DB_PATH = DATA_DIR / "handwerker.db"
@@ -45,6 +45,7 @@ ALLOWED_TYPES = {
     "photo",        # Foto-Metadaten (Bild selbst über /api/files)
     "measure",      # Aufmaß-Position
     "appointment",  # Termin
+    "message",      # Chat-Nachricht
 }
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)

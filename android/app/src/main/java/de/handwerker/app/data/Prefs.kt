@@ -51,6 +51,10 @@ class Prefs(context: Context) {
         get() = sp.getLong("lastSync", 0)
         set(v) = sp.edit().putLong("lastSync", v).apply()
 
+    var chatRead: Long
+        get() = sp.getLong("chatRead", 0)
+        set(v) = sp.edit().putLong("chatRead", v).apply()
+
     // Stoppuhr
     var timerJobId: String
         get() = sp.getString("timerJobId", "") ?: ""

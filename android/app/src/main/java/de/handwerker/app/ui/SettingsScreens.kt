@@ -389,6 +389,10 @@ fun MoreScreen() {
     TabScaffold("Mehr") {
         Column {
             Gap()
+            ItemCard(onClick = { nav.go(Screen.Chat) }) {
+                Title("Team-Chat")
+                Sub("Nachrichten an alle Mitarbeiter")
+            }
             ItemCard(onClick = { nav.go(Screen.Times) }) {
                 Title("Zeiten-Übersicht")
                 Sub("Stunden pro Mitarbeiter und Monat")
