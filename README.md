@@ -23,8 +23,9 @@ Neueste APK: https://github.com/chriis86/handwerker-app/releases/latest/download
 
 ## Einrichtung auf Unraid
 
-1. In Unraid unter **Apps** das Plugin **Docker Compose Manager** installieren.
-2. **Docker → Compose → Add New Stack**, Name `handwerker`.
+1. In Unraid unter **Apps** das Plugin **Compose Manager Plus** installieren (nicht die Beta).
+   Falls nicht gefunden: **Plugins → Install Plugin** → `https://raw.githubusercontent.com/mstrhakr/compose_plugin/main/compose.manager.plg`
+2. Im Compose-Bereich des Plugins einen neuen Stack `handwerker` anlegen.
 3. Inhalt von `unraid/docker-compose.yml` einfügen und die drei Platzhalter ersetzen
    (`INIT_HOST` = MyFRITZ-Adresse, zwei Passwörter). **Compose Up**.
 4. FritzBox: **Internet → Freigaben → Portfreigaben** → Unraid-Server → **UDP 51820** freigeben.
