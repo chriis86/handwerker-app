@@ -8,7 +8,7 @@
 # VOR DEM START ANPASSEN:
 #   INIT_HOST      -> deine MyFRITZ-Adresse (FritzBox: Internet > MyFRITZ!-Konto)
 #   INIT_PASSWORD  -> Passwort für die WireGuard-Weboberfläche
-#   ADMIN_PASSWORD -> Passwort für den ersten App-Benutzer "chef"
+#   ADMIN_PASSWORD -> Passwort für den ersten App-Benutzer "chef" (je Firma)
 
 services:
   wg-easy:
@@ -31,7 +31,8 @@ services:
     ports:
       - "51820:51820/udp"   # WireGuard (in der FritzBox freigeben)
       - "51821:51821/tcp"   # WireGuard-Weboberfläche (nur im Heimnetz)
-      - "8088:8080/tcp"     # App-Server im Heimnetz zum Testen im Browser
+      - "8088:8080/tcp"     # App-Server Firma 1 im Heimnetz zum Testen im Browser
+      - "8089:8081/tcp"     # App-Server Firma 2 im Heimnetz zum Testen im Browser
     cap_add:
       - NET_ADMIN
       - SYS_MODULE
@@ -52,3 +53,19 @@ services:
       - TZ=Europe/Berlin
     volumes:
       - /mnt/user/appdata/handwerker/daten:/data
+
+  # Zweite Firma: eigener Server, eigene Daten, eigene Benutzer (in der App: http://10.8.0.1:8081)
+  server2:
+    image: ghcr.io/chriis86/handwerker-server:latest
+    container_name: handwerker-server-2
+    restart: unless-stopped
+    network_mode: "service:wg-easy"
+    depends_on:
+      - wg-easy
+    environment:
+      - PORT=8081
+      - ADMIN_USER=chef
+      - ADMIN_PASSWORD=HIER_APP_PASSWORT_FIRMA_2
+      - TZ=Europe/Berlin
+    volumes:
+      - /mnt/user/appdata/handwerker/daten2:/data

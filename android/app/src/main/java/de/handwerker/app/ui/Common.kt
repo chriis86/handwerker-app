@@ -96,10 +96,17 @@ fun HandwerkerTheme(content: @Composable () -> Unit) {
 fun Bar(
     title: String,
     onBack: (() -> Unit)? = null,
+    subtitle: String? = null,
+    onTitleClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
-        title = { Text(title, maxLines = 1) },
+        title = {
+            Column(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier) {
+                Text(title, maxLines = 1)
+                if (!subtitle.isNullOrBlank()) Text("$subtitle ▾", fontSize = 12.sp, color = Orange, maxLines = 1)
+            }
+        },
         navigationIcon = {
             if (onBack != null) IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück")

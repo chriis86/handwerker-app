@@ -67,6 +67,7 @@ sealed interface Screen {
     data object Users : Screen
     data object Settings : Screen
     data object Chat : Screen
+    data object Companies : Screen
 }
 
 class Nav {
@@ -94,11 +95,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             HandwerkerTheme {
-                val nav = remember { Nav() }
-                CompositionLocalProvider(LocalNav provides nav) {
-                    Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
-                        val loggedIn by app.prefs.loggedIn.collectAsState()
-                        if (!loggedIn) SetupScreen() else MainContent(nav)
+                val active by app.active.collectAsState()
+                // Jede Firma bekommt ihre eigene Oberfläche
+                androidx.compose.runtime.key(active) {
+                    val nav = remember { Nav() }
+                    CompositionLocalProvider(LocalNav provides nav) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
+                            val loggedIn by app.prefs.loggedIn.collectAsState()
+                            if (!loggedIn) SetupScreen() else MainContent(nav)
+                        }
                     }
                 }
             }
@@ -141,6 +146,7 @@ private fun MainContent(nav: Nav) {
         Screen.Users -> UsersScreen()
         Screen.Settings -> SettingsScreen()
         Screen.Chat -> ChatScreen()
+        Screen.Companies -> CompaniesScreen()
     }
 }
 
@@ -163,8 +169,16 @@ fun TabScaffold(
 ) {
     val nav = LocalNav.current
     val sync by app.sync.state.collectAsState()
+    val profs by app.profiles.list.collectAsState()
     Scaffold(
-        topBar = { Bar(title, actions = { ChatButton(); SyncButton() }) },
+        topBar = {
+            Bar(
+                title,
+                subtitle = profs.firstOrNull { it.id == app.active.value }?.name,
+                onTitleClick = { nav.go(Screen.Companies) },
+                actions = { ChatButton(); SyncButton() },
+            )
+        },
         floatingActionButton = fab,
         bottomBar = {
             NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant) {

@@ -106,6 +106,12 @@ fun VpnConfigCard(onChanged: () -> Unit = {}) {
                 OutlinedButton(onClick = { file.launch(arrayOf("*/*")) }) { Text("Datei") }
                 OutlinedButton(onClick = { pasteOpen = true }) { Text("Einfügen") }
             }
+            if (cfg.isBlank()) {
+                app.profiles.list.value.filter { it.id != app.active.value }.forEach { pr ->
+                    val other = de.handwerker.app.data.Prefs(ctx, pr.id).wgConfig
+                    if (other.isNotBlank()) TextButton(onClick = { take(other) }) { Text("VPN von „${pr.name}“ übernehmen") }
+                }
+            }
             Sub("Der Tunnel gilt nur für diese App. Andere Apps laufen normal weiter.")
         }
         error?.let { Gap(4); Sub(it, Danger) }
@@ -164,8 +170,16 @@ fun SetupScreen() {
         pendingLogin = false
     }
 
-    Scaffold(topBar = { Bar("Handwerker einrichten") }) { p ->
+    val profiles by app.profiles.list.collectAsState()
+    Scaffold(topBar = { Bar("Handwerker einrichten", subtitle = app.profiles.name(app.active.value)) }) { p ->
         Form(p) {
+            if (profiles.size > 1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    profiles.filter { it.id != app.active.value }.forEach { pr ->
+                        OutlinedButton(onClick = { scope.launch { app.switchTo(pr.id) } }) { Text("Zu ${pr.name}") }
+                    }
+                }
+            }
             Text("1. VPN", fontWeight = FontWeight.Bold, color = Orange)
             Column(Modifier.padding(horizontal = 0.dp)) { VpnConfigCard() }
             Text("2. Server", fontWeight = FontWeight.Bold, color = Orange)
@@ -389,6 +403,10 @@ fun MoreScreen() {
     TabScaffold("Mehr") {
         Column {
             Gap()
+            ItemCard(onClick = { nav.go(Screen.Companies) }) {
+                Title("Firmen")
+                Sub("Aktiv: ${app.profiles.name(app.active.value)} · wechseln oder neue Firma anlegen")
+            }
             ItemCard(onClick = { nav.go(Screen.Chat) }) {
                 Title("Team-Chat")
                 Sub("Nachrichten an alle Mitarbeiter")
@@ -406,5 +424,75 @@ fun MoreScreen() {
                 Sub("VPN, Server, Synchronisation, Abmelden")
             }
         }
+    }
+}
+
+/** Firmen verwalten: wechseln, anlegen, umbenennen, entfernen */
+@Composable
+fun CompaniesScreen() {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val list by app.profiles.list.collectAsState()
+    val active by app.active.collectAsState()
+    var add by remember { mutableStateOf(false) }
+    var rename by remember { mutableStateOf<de.handwerker.app.data.Profile?>(null) }
+    var remove by remember { mutableStateOf<de.handwerker.app.data.Profile?>(null) }
+
+    Scaffold(
+        topBar = { Bar("Firmen", onBack = { nav.back() }) },
+        floatingActionButton = { FloatingActionButton(onClick = { add = true }) { Icon(Icons.Default.Add, "Neue Firma") } },
+    ) { p ->
+        LazyColumn(Modifier.padding(p)) {
+            item { Sub("Jede Firma hat eigene Aufträge, Kunden, Benutzer und einen eigenen Server. Antippen zum Wechseln.") }
+            items(list, key = { it.id }) { pr ->
+                ItemCard(onClick = { scope.launch { app.switchTo(pr.id) } }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Title(pr.name + if (pr.id == active) "  ✓" else "")
+                            Sub(de.handwerker.app.data.Prefs(LocalContext.current, pr.id, app.profiles.defaultServer(pr.id)).serverUrl)
+                        }
+                        TextButton(onClick = { rename = pr }) { Text("Umbenennen") }
+                        if (pr.id != "main" && pr.id != active) TextButton(onClick = { remove = pr }) { Text("Entfernen", color = Danger) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (add) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { add = false },
+            title = { Text("Neue Firma") },
+            text = { Field("Name der Firma", name, { name = it }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val pr = app.profiles.add(name.trim())
+                    add = false
+                    scope.launch { app.switchTo(pr.id) }
+                }, enabled = name.isNotBlank()) { Text("Anlegen") }
+            },
+            dismissButton = { TextButton(onClick = { add = false }) { Text("Abbrechen") } },
+        )
+    }
+    rename?.let { pr ->
+        var name by remember(pr.id) { mutableStateOf(pr.name) }
+        AlertDialog(
+            onDismissRequest = { rename = null },
+            title = { Text("Firma umbenennen") },
+            text = { Field("Name", name, { name = it }) },
+            confirmButton = {
+                TextButton(onClick = { app.profiles.rename(pr.id, name.trim()); rename = null }, enabled = name.isNotBlank()) { Text("Speichern") }
+            },
+            dismissButton = { TextButton(onClick = { rename = null }) { Text("Abbrechen") } },
+        )
+    }
+    remove?.let { pr ->
+        ConfirmDialog(
+            "„${pr.name}“ von diesem Handy entfernen? Die Daten auf dem Server bleiben erhalten.",
+            "Entfernen",
+            onConfirm = { app.deleteProfile(pr.id) },
+            onDismiss = { remove = null },
+        )
     }
 }

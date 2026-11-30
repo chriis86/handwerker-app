@@ -26,7 +26,7 @@ fun newId(): String = UUID.randomUUID().toString()
  * Alle Datensätze liegen in einer SQLite-Tabelle und zusätzlich im Arbeitsspeicher.
  * "dirty" = lokal geändert, muss noch zum Server.
  */
-class Store(private val context: Context) {
+class Store(private val context: Context, private val profileId: String = "main") {
 
     data class Rec(
         val type: String,
@@ -37,7 +37,7 @@ class Store(private val context: Context) {
         val dirty: Boolean,
     )
 
-    private class Helper(ctx: Context) : SQLiteOpenHelper(ctx, "handwerker.db", null, 1) {
+    private class Helper(ctx: Context, name: String) : SQLiteOpenHelper(ctx, name, null, 1) {
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE records (type TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, " +
@@ -50,7 +50,7 @@ class Store(private val context: Context) {
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
     }
 
-    private val helper = Helper(context)
+    private val helper = Helper(context, if (profileId == "main") "handwerker.db" else "handwerker_$profileId.db")
     private val mem = HashMap<String, HashMap<String, Rec>>()
     private val _version = MutableStateFlow(0L)
     val version: StateFlow<Long> = _version
@@ -58,7 +58,7 @@ class Store(private val context: Context) {
     /** Wird nach jeder lokalen Änderung aufgerufen (startet Sync verzögert) */
     var onLocalChange: (() -> Unit)? = null
 
-    val photoDir: File = File(context.filesDir, "photos").apply { mkdirs() }
+    val photoDir: File = File(context.filesDir, if (profileId == "main") "photos" else "photos_$profileId").apply { mkdirs() }
 
     init {
         helper.readableDatabase.rawQuery("SELECT type,id,data,updated_at,deleted,dirty FROM records", null).use { c ->
@@ -161,6 +161,8 @@ class Store(private val context: Context) {
         }
         bump()
     }
+
+    fun close() = helper.close()
 
     fun dirtyCount(): Int = dirty().size
 

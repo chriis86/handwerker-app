@@ -19,7 +19,8 @@ import java.io.StringReader
  * Eingebautes WireGuard.
  * Der Tunnel gilt NUR für diese App (andere Apps auf dem Handy laufen normal weiter).
  */
-class VpnManager(private val context: Context, private val prefs: Prefs) {
+class VpnManager(private val context: Context, private val prefsOf: () -> Prefs) {
+    private val prefs: Prefs get() = prefsOf()
 
     private val backend by lazy { GoBackend(context.applicationContext) }
 
