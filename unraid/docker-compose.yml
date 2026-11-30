@@ -33,6 +33,7 @@ services:
       - "51821:51821/tcp"   # WireGuard-Weboberfläche (nur im Heimnetz)
       - "8088:8080/tcp"     # App-Server Firma 1 im Heimnetz zum Testen im Browser
       - "8089:8081/tcp"     # App-Server Firma 2 im Heimnetz zum Testen im Browser
+      - "8090:8082/tcp"     # App-Server Firma 3 im Heimnetz zum Testen im Browser
     cap_add:
       - NET_ADMIN
       - SYS_MODULE
@@ -69,3 +70,19 @@ services:
       - TZ=Europe/Berlin
     volumes:
       - /mnt/user/appdata/handwerker/daten2:/data
+
+  # Dritte Firma (in der App: http://10.8.0.1:8082)
+  server3:
+    image: ghcr.io/chriis86/handwerker-server:latest
+    container_name: handwerker-server-3
+    restart: unless-stopped
+    network_mode: "service:wg-easy"
+    depends_on:
+      - wg-easy
+    environment:
+      - PORT=8082
+      - ADMIN_USER=chef
+      - ADMIN_PASSWORD=HIER_APP_PASSWORT_FIRMA_3
+      - TZ=Europe/Berlin
+    volumes:
+      - /mnt/user/appdata/handwerker/daten3:/data
