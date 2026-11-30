@@ -85,7 +85,16 @@ data class Item(
     val minStock: Double = 0.0,
     val location: String = "",
     val notes: String = "",
-)
+    val supply: String = SupplyStatus.NICHT_BESORGT.name,
+) {
+    val supplyEnum: SupplyStatus get() = runCatching { SupplyStatus.valueOf(supply) }.getOrDefault(SupplyStatus.NICHT_BESORGT)
+}
+
+enum class SupplyStatus(val label: String) {
+    BESORGT("Besorgt"),
+    NICHT_BESORGT("Noch nicht besorgt"),
+    BESTELLEN("Muss bestellt werden"),
+}
 
 /** Lagerbewegung: positiv = Zugang, negativ = Entnahme/Verbrauch */
 @Serializable

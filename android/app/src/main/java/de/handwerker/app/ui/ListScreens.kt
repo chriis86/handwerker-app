@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -49,6 +48,7 @@ import de.handwerker.app.data.Appointment
 import de.handwerker.app.data.Customer
 import de.handwerker.app.data.Item
 import de.handwerker.app.data.StockMove
+import de.handwerker.app.data.SupplyStatus
 import de.handwerker.app.data.T
 import de.handwerker.app.data.newId
 import de.handwerker.app.util.fmtDate
@@ -322,13 +322,13 @@ fun StockScreen() {
     val nav = LocalNav.current
     val v by app.store.version.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
-    var onlyLow by rememberSaveable { mutableStateOf(false) }
-    val list = remember(v, query, onlyLow) {
+    var filter by rememberSaveable { mutableStateOf("ALLE") }
+    val list = remember(v, query, filter) {
         val stock = app.store.stock().filter { it.itemId != null }.groupBy { it.itemId!! }.mapValues { e -> e.value.sumOf { it.qty } }
         app.store.items()
             .map { it to (stock[it.id] ?: 0.0) }
             .filter { (i, _) -> query.isBlank() || listOf(i.name, i.articleNo, i.location).any { s -> s.contains(query, true) } }
-            .filter { (i, q) -> !onlyLow || q < i.minStock }
+            .filter { (i, _) -> filter == "ALLE" || i.supplyEnum.name == filter }
     }
     TabScaffold(
         "Material & Lager",
@@ -337,26 +337,33 @@ fun StockScreen() {
         LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
             item {
                 Field("Suchen", query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
-                Row(Modifier.padding(horizontal = 12.dp)) {
-                    FilterChip(selected = onlyLow, onClick = { onlyLow = !onlyLow }, label = { Text("Nur nachbestellen") })
+                FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (listOf("ALLE" to "Alle") + SupplyStatus.entries.map { it.name to it.label }).forEach { (k, l) ->
+                        FilterChip(selected = filter == k, onClick = { filter = k }, label = { Text(l) })
+                    }
                 }
             }
             if (list.isEmpty()) item { Empty("Keine Artikel") }
             items(list, key = { it.first.id }) { (i, q) ->
-                val low = q < i.minStock
                 ItemCard(onClick = { nav.go(Screen.ItemDetail(i.id)) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Title(i.name)
                             Sub(listOf(i.articleNo, i.location).filter { it.isNotBlank() }.joinToString(" · "))
+                            Chip(i.supplyEnum.label, supplyColor(i.supplyEnum))
                         }
-                        if (low) Icon(Icons.Default.Warning, "Nachbestellen", tint = Danger)
-                        Text(" ${fmtNum(q)} ${i.unit}", fontWeight = FontWeight.Bold, color = if (low) Danger else Ok)
+                        Text(" ${fmtNum(q)} ${i.unit}", fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
     }
+}
+
+fun supplyColor(s: SupplyStatus) = when (s) {
+    SupplyStatus.BESORGT -> Ok
+    SupplyStatus.NICHT_BESORGT -> Orange
+    SupplyStatus.BESTELLEN -> Danger
 }
 
 @Composable
@@ -382,9 +389,22 @@ fun ItemDetailScreen(id: String) {
         LazyColumn(Modifier.padding(p), contentPadding = PaddingValues(vertical = 8.dp)) {
             item {
                 ItemCard {
+                    Sub("Status")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SupplyStatus.entries.forEach { st ->
+                            FilterChip(
+                                selected = item.supplyEnum == st,
+                                onClick = { app.store.save(item.copy(supply = st.name)) },
+                                label = { Text(st.label) },
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                ItemCard {
                     Sub("Bestand")
-                    Text("${fmtNum(qty)} ${item.unit}", fontWeight = FontWeight.Bold, color = if (qty < item.minStock) Danger else Ok)
-                    if (item.minStock > 0) Sub("Mindestbestand: ${fmtNum(item.minStock)} ${item.unit}")
+                    Text("${fmtNum(qty)} ${item.unit}", fontWeight = FontWeight.Bold)
                     Sub(listOf(item.articleNo.let { if (it.isNotBlank()) "Art.-Nr. $it" else "" }, item.location).filter { it.isNotBlank() }.joinToString(" · "))
                     Sub(item.notes)
                     Gap(6)
@@ -424,12 +444,11 @@ fun ItemEditScreen(id: String?) {
     val nav = LocalNav.current
     val old = remember { app.store.item(id) }
     var i by remember { mutableStateOf(old ?: Item(id = newId())) }
-    var min by remember { mutableStateOf(if ((old?.minStock ?: 0.0) > 0) fmtNum(old!!.minStock) else "") }
     var initial by remember { mutableStateOf("") }
     Scaffold(topBar = {
         Bar(if (old == null) "Neuer Artikel" else "Artikel bearbeiten", onBack = { nav.back() }) {
             IconButton(onClick = {
-                app.store.save(i.copy(minStock = parseNum(min) ?: 0.0))
+                app.store.save(i)
                 val q = parseNum(initial) ?: 0.0
                 if (old == null && q != 0.0) {
                     app.store.save(StockMove(id = newId(), itemId = i.id, qty = q, note = "Anfangsbestand", date = today(), userName = app.prefs.userName))
@@ -441,10 +460,8 @@ fun ItemEditScreen(id: String?) {
         Form(p) {
             Field("Bezeichnung *", i.name, { i = i.copy(name = it) })
             Field("Artikelnummer", i.articleNo, { i = i.copy(articleNo = it) })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field("Einheit", i.unit, { i = i.copy(unit = it) }, Modifier.weight(1f))
-                Field("Mindestbestand", min, { min = it }, Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-            }
+            Field("Einheit", i.unit, { i = i.copy(unit = it) })
+            Picker("Status", SupplyStatus.entries.map { it.name to it.label }, i.supply, { i = i.copy(supply = it) })
             if (old == null) Field("Anfangsbestand", initial, { initial = it }, keyboard = KeyboardType.Decimal)
             Field("Lagerort", i.location, { i = i.copy(location = it) })
             Field("Notizen", i.notes, { i = i.copy(notes = it) }, singleLine = false, minLines = 2)
