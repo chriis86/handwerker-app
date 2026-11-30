@@ -37,6 +37,10 @@ class App : Application() {
     val active: StateFlow<String> = _active
 
     val foreground = MutableStateFlow(false)
+
+    /** true = App ist gesperrt und wartet auf Fingerabdruck */
+    val locked = MutableStateFlow(true)
+    private var backgroundSince = 0L
     private var loop: Job? = null
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -46,15 +50,21 @@ class App : Application() {
         profiles = Profiles(this)
         vpn = VpnManager(this) { prefs }
         open(profiles.active)
+        locked.value = profiles.lockEnabled
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 foreground.value = true
+                // Nach mehr als einer Minute im Hintergrund wieder sperren
+                if (profiles.lockEnabled && backgroundSince > 0 && System.currentTimeMillis() - backgroundSince > 60_000) {
+                    locked.value = true
+                }
                 startLoop()
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 foreground.value = false
+                backgroundSince = System.currentTimeMillis()
                 loop?.cancel()
                 // App geschlossen: letzte Änderungen senden, dann VPN abbauen
                 val s = sync

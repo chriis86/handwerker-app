@@ -220,6 +220,16 @@ fun SettingsScreen() {
                 Title("Angemeldet als ${app.prefs.userName}")
                 Sub("Benutzername: ${app.prefs.username}")
             }
+            ItemCard {
+                var lock by remember { mutableStateOf(app.profiles.lockEnabled) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Title("App-Sperre")
+                        Sub("Beim Öffnen Fingerabdruck oder PIN des Handys abfragen")
+                    }
+                    Switch(checked = lock, onCheckedChange = { lock = it; app.profiles.lockEnabled = it })
+                }
+            }
             VpnConfigCard(onChanged = { scope.launch { app.vpn.disconnect() } })
             ItemCard {
                 Title("Server")

@@ -96,6 +96,11 @@ class Profiles(context: Context) {
         get() = sp.getString("active", "main")?.takeIf { id -> _list.value.any { it.id == id } } ?: "main"
         set(v) = sp.edit().putString("active", v).apply()
 
+    /** App-Sperre mit Fingerabdruck / Display-Sperre (gilt für alle Firmen) */
+    var lockEnabled: Boolean
+        get() = sp.getBoolean("lock", true)
+        set(v) = sp.edit().putBoolean("lock", v).apply()
+
     fun name(id: String) = _list.value.firstOrNull { it.id == id }?.name ?: ""
 
     /** Standard-Serveradresse: 1. Firma Port 8080, 2. Firma 8081 usw. */

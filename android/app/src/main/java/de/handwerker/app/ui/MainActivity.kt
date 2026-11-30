@@ -3,12 +3,16 @@
 package de.handwerker.app.ui
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +26,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,7 +88,7 @@ class Nav {
 val LocalNav = staticCompositionLocalOf { Nav() }
 val app: App get() = App.I
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private var askedVpn = false
     private val vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -95,6 +100,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             HandwerkerTheme {
+                val locked by app.locked.collectAsState()
+                Box(Modifier.fillMaxSize()) {
                 val active by app.active.collectAsState()
                 // Jede Firma bekommt ihre eigene Oberfläche
                 androidx.compose.runtime.key(active) {
@@ -106,14 +113,42 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                // Sperrbildschirm liegt über allem, damit man danach dort weitermacht, wo man war
+                if (locked && app.profiles.lockEnabled) {
+                    androidx.compose.runtime.LaunchedEffect(Unit) { unlock() }
+                    LockScreen { unlock() }
+                }
+                }
             }
         }
+    }
+
+    /** Fingerabdruck oder Display-Sperre des Handys abfragen */
+    fun unlock() {
+        val auth = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(auth) != BiometricManager.BIOMETRIC_SUCCESS) {
+            // Handy hat keine Display-Sperre eingerichtet: dann geht es nicht, App öffnet normal
+            app.locked.value = false
+            return
+        }
+        val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                app.locked.value = false
+            }
+        })
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Handwerker entsperren")
+                .setSubtitle("Fingerabdruck oder PIN des Handys")
+                .setAllowedAuthenticators(auth)
+                .build()
+        )
     }
 
     override fun onResume() {
         super.onResume()
         // Beim ersten Öffnen einmal die VPN-Erlaubnis von Android holen
-        if (!askedVpn && app.prefs.token.isNotBlank() && app.vpn.configured()) {
+        if (!app.locked.value && !askedVpn && app.prefs.token.isNotBlank() && app.vpn.configured()) {
             app.vpn.permissionIntent()?.let {
                 askedVpn = true
                 vpnPermission.launch(it)
@@ -226,5 +261,26 @@ fun SyncButton() {
                 },
             )
         }
+    }
+}
+
+@Composable
+fun LockScreen(onUnlock: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+            ) {},
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.Default.Lock, null, tint = Orange, modifier = Modifier.size(64.dp))
+        Gap(16)
+        Text("Handwerker ist gesperrt", fontSize = 20.sp)
+        Gap(16)
+        androidx.compose.material3.Button(onClick = onUnlock) { Text("Entsperren") }
     }
 }
